@@ -1,0 +1,9 @@
+# Dependencias
+node_modules/
+
+# Archivos de entorno (CLAVES SECRETAS)
+.env
+.env.local
+
+# Archivos de construcción
+dist/
