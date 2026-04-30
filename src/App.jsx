@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { supabase } from './lib/supabase'
-import Auth from './pages/Auth'
-import Home from './pages/Home'
+import { supabase } from './supabase'
+import Auth from './Auth'
+import Home from './Home'
 
 function App() {
   const [session, setSession] = useState(null)
