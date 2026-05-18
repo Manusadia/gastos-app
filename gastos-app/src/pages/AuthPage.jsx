@@ -181,10 +181,9 @@ const styles = {
     display: 'flex',
     gap: 4,
     background: 'var(--bg)',
-    borderRadius: var => 12,
+    borderRadius: 10,
     padding: 4,
     marginBottom: 32,
-    borderRadius: 10,
   },
   tab: {
     flex: 1,
