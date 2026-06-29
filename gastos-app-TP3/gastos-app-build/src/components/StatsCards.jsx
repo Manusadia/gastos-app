@@ -1,18 +1,9 @@
+import { calcularTotal, calcularTotalDelMes, categoriaMasUsada } from '../lib/gastosUtils'
+
 export default function StatsCards({ gastos }) {
-  const total = gastos.reduce((acc, g) => acc + Number(g.monto), 0)
-
-  // This month
-  const now = new Date()
-  const thisMes = gastos.filter(g => {
-    const d = new Date(g.fecha)
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()
-  })
-  const totalMes = thisMes.reduce((acc, g) => acc + Number(g.monto), 0)
-
-  // Most used category
-  const catCount = {}
-  gastos.forEach(g => { catCount[g.categoria] = (catCount[g.categoria] || 0) + 1 })
-  const topCat = Object.entries(catCount).sort((a, b) => b[1] - a[1])[0]?.[0] || '—'
+  const total = calcularTotal(gastos)
+  const totalMes = calcularTotalDelMes(gastos)
+  const topCat = categoriaMasUsada(gastos)
 
   const cards = [
     { label: 'Total gastado', value: `$${total.toLocaleString('es-AR')}`, icon: '💰', color: 'var(--accent)' },
@@ -22,9 +13,9 @@ export default function StatsCards({ gastos }) {
   ]
 
   return (
-    <div style={styles.grid}>
+    <div style={styles.grid} data-testid="stats-cards">
       {cards.map((card, i) => (
-        <div key={i} style={styles.card} className="fade-up" style={{ ...styles.card, animationDelay: `${i * 0.08}s` }}>
+        <div key={i} style={{ ...styles.card, animationDelay: `${i * 0.08}s` }} className="fade-up">
           <div style={{ ...styles.icon, background: `${card.color}18`, color: card.color }}>
             {card.icon}
           </div>

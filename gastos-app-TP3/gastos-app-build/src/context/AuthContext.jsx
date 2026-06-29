@@ -54,6 +54,7 @@ export function AuthProvider({ children }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- patrón estándar Context + hook (useAuth); exportar el hook junto al Provider es intencional.
 export function useAuth() {
   return useContext(AuthContext)
 }

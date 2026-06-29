@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import Navbar from '../components/Navbar'
 import GastoModal from '../components/GastoModal'
 import StatsCards from '../components/StatsCards'
+import { filtrarPorCategoria, agruparPorMes, obtenerCategoriasDisponibles } from '../lib/gastosUtils'
 
 const CATEGORIA_ICONS = {
   Comida: '🍔', Transporte: '🚌', Entretenimiento: '🎮',
@@ -27,33 +28,33 @@ export default function Dashboard() {
   const [filtro, setFiltro] = useState('todos')
   const [deleteConfirm, setDeleteConfirm] = useState(null)
 
-  useEffect(() => {
-    fetchAll()
-  }, [user])
-
-  async function fetchAll() {
-    setLoading(true)
-    await Promise.all([fetchGastos(), fetchPerfil()])
-    setLoading(false)
-  }
-
-  async function fetchGastos() {
+  const fetchGastos = useCallback(async () => {
     const { data, error } = await supabase
       .from('gastos')
       .select('*')
       .eq('user_id', user.id)
       .order('fecha', { ascending: false })
     if (!error) setGastos(data || [])
-  }
+  }, [user])
 
-  async function fetchPerfil() {
+  const fetchPerfil = useCallback(async () => {
     const { data } = await supabase
       .from('perfiles')
       .select('*')
       .eq('id', user.id)
       .single()
     if (data) setPerfil(data)
-  }
+  }, [user])
+
+  const fetchAll = useCallback(async () => {
+    setLoading(true)
+    await Promise.all([fetchGastos(), fetchPerfil()])
+    setLoading(false)
+  }, [fetchGastos, fetchPerfil])
+
+  useEffect(() => {
+    fetchAll()
+  }, [fetchAll])
 
   async function handleSave(formData) {
     if (editingGasto) {
@@ -85,20 +86,14 @@ export default function Dashboard() {
   const openEdit = (g) => { setEditingGasto(g); setShowModal(true) }
 
   // Filter
-  const categorias = ['todos', ...new Set(gastos.map(g => g.categoria))]
-  const filtrados = filtro === 'todos' ? gastos : gastos.filter(g => g.categoria === filtro)
+  const categorias = obtenerCategoriasDisponibles(gastos)
+  const filtrados = filtrarPorCategoria(gastos, filtro)
 
   // Group by month
-  const grouped = filtrados.reduce((acc, g) => {
-    const date = new Date(g.fecha + 'T12:00:00')
-    const key = date.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })
-    if (!acc[key]) acc[key] = []
-    acc[key].push(g)
-    return acc
-  }, {})
+  const grouped = agruparPorMes(filtrados)
 
   return (
-    <div style={styles.page}>
+    <div style={styles.page} data-testid="dashboard-page">
       <Navbar perfil={perfil} />
 
       <main style={styles.main}>
@@ -110,7 +105,7 @@ export default function Dashboard() {
               {gastos.length === 0 ? 'Todavía no registraste ningún gasto' : `${gastos.length} gastos registrados`}
             </p>
           </div>
-          <button onClick={openNew} style={styles.addBtn}>
+          <button onClick={openNew} style={styles.addBtn} data-testid="btn-nuevo-gasto">
             + Nuevo gasto
           </button>
         </div>
@@ -165,7 +160,7 @@ export default function Dashboard() {
 
             <div style={styles.list}>
               {items.map((gasto, i) => (
-                <div key={gasto.id} className="fade-up" style={{ ...styles.item, animationDelay: `${i * 0.04}s` }}>
+                <div key={gasto.id} className="fade-up" data-testid="gasto-item" style={{ ...styles.item, animationDelay: `${i * 0.04}s` }}>
                   <div style={{
                     ...styles.catIcon,
                     background: `${CATEGORIA_COLORS[gasto.categoria]}18`,
@@ -175,7 +170,7 @@ export default function Dashboard() {
                   </div>
 
                   <div style={styles.itemInfo}>
-                    <div style={styles.itemDesc}>{gasto.descripcion}</div>
+                    <div style={styles.itemDesc} data-testid="gasto-descripcion">{gasto.descripcion}</div>
                     <div style={styles.itemMeta}>
                       <span style={{
                         ...styles.catBadge,

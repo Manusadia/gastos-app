@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { validarMonto } from '../lib/gastosUtils'
 
 const CATEGORIAS = ['Comida', 'Transporte', 'Entretenimiento', 'Salud', 'Ropa', 'Educación', 'Servicios', 'Otro']
 
@@ -9,33 +10,27 @@ const CATEGORIA_ICONS = {
 }
 
 export default function GastoModal({ gasto, onClose, onSave }) {
-  const [form, setForm] = useState({
-    descripcion: '',
-    monto: '',
-    categoria: 'Comida',
-    fecha: new Date().toISOString().split('T')[0],
-  })
+  // El modal se desmonta por completo al cerrarse (ver Dashboard.jsx: `{showModal && <GastoModal .../>}`),
+  // así que cada vez que se abre es un montaje nuevo y el estado se puede
+  // inicializar directamente desde `gasto`. Esto evita un useEffect que solo
+  // serviría para sincronizar estado al montar (antipatrón detectado por
+  // react-hooks/set-state-in-effect en el lint).
+  const [form, setForm] = useState(() =>
+    gasto
+      ? { descripcion: gasto.descripcion, monto: gasto.monto, categoria: gasto.categoria, fecha: gasto.fecha }
+      : { descripcion: '', monto: '', categoria: 'Comida', fecha: new Date().toISOString().split('T')[0] }
+  )
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (gasto) {
-      setForm({
-        descripcion: gasto.descripcion,
-        monto: gasto.monto,
-        categoria: gasto.categoria,
-        fecha: gasto.fecha,
-      })
-    }
-  }, [gasto])
 
   const handle = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
   const submit = async (e) => {
     e.preventDefault()
     setError('')
-    if (!form.monto || isNaN(form.monto) || Number(form.monto) <= 0) {
-      setError('El monto debe ser un número mayor a 0')
+    const { valido, mensaje } = validarMonto(form.monto)
+    if (!valido) {
+      setError(mensaje)
       return
     }
     setLoading(true)
@@ -66,6 +61,7 @@ export default function GastoModal({ gasto, onClose, onSave }) {
               onChange={handle}
               placeholder="Ej: Almuerzo en el trabajo"
               required
+              data-testid="input-descripcion"
               style={styles.input}
             />
           </div>
@@ -82,6 +78,7 @@ export default function GastoModal({ gasto, onClose, onSave }) {
                 min="0"
                 step="0.01"
                 required
+                data-testid="input-monto"
                 style={styles.input}
               />
             </div>
@@ -121,7 +118,7 @@ export default function GastoModal({ gasto, onClose, onSave }) {
 
           <div style={styles.actions}>
             <button type="button" onClick={onClose} style={styles.cancelBtn}>Cancelar</button>
-            <button type="submit" disabled={loading} style={styles.saveBtn}>
+            <button type="submit" disabled={loading} data-testid="btn-guardar-gasto" style={styles.saveBtn}>
               {loading ? 'Guardando...' : gasto ? 'Guardar cambios' : 'Agregar gasto'}
             </button>
           </div>

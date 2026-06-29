@@ -27,7 +27,11 @@ GastosApp permite a los usuarios registrarse, iniciar sesión y llevar un contro
 |------------|-----|---------------|
 | **React + Vite** | Frontend | Framework SPA rápido, buena DX |
 | **Supabase** | Base de datos + Auth | BaaS gratis, fácil integración, PostgreSQL |
-| **Vercel** | Deploy | CI/CD automático, gratis, integración con GitHub |
+| **Vercel** | Deploy | Build automático, gratis, integración con GitHub |
+| **Vitest + Testing Library** | Tests unitarios/componentes | Misma config que Vite, sin capas extra |
+| **Playwright** | Tests E2E | Mockeo de red para no depender de Supabase real |
+| **ESLint** | Lint | Detecta bugs de React antes de llegar a producción |
+| **GitHub Actions** | CI/CD | Integrado nativo en GitHub |
 
 ## 📁 Estructura del proyecto
 
@@ -98,14 +102,42 @@ VITE_SUPABASE_ANON_KEY=tu_clave_anon
 
 ## 🌿 Ramas del repositorio
 
+Convención de nombres de rama:
+
+| Prefijo | Uso | Ejemplo |
+|---------|-----|---------|
+| `feature/` | Funcionalidad nueva | `feature/filtro-categoria` |
+| `fix/` | Corrección de un bug | `fix/total-mes-incorrecto` |
+
 | Rama | Descripción |
 |------|-------------|
 | `main` | Versión estable y desplegada |
 | `develop` | Integración de features |
-| `alumno1` | Rama de trabajo del alumno 1 |
-| `alumno2` | Rama de trabajo del alumno 2 |
+
+Ningún cambio se mergea directo a `main`/`develop`: todo pasa por un Pull Request que referencia el issue que resuelve (`closes #N`) y que el otro integrante revisa antes de aprobar.
+
+## ✅ Calidad y CI/CD
+
+El pipeline de calidad corre en GitHub Actions (`.github/workflows/ci.yml`) en cada push/PR a `main`: **lint → tests unitarios (Vitest) → tests E2E (Playwright) → build → deploy a Vercel** (el deploy solo se ejecuta si todo lo anterior pasó, y solo en push a `main`).
+
+```bash
+npm run lint           # ESLint
+npm run test           # Tests unitarios y de componentes (Vitest)
+npm run test:coverage  # Igual que el anterior, con reporte de cobertura
+npm run test:e2e       # Tests E2E (Playwright) — instala navegadores la primera vez con: npx playwright install
+```
+
+El detalle de las decisiones de calidad (qué se testea, por qué, limitaciones conocidas) está en [`CALIDAD.md`](./CALIDAD.md).
+
+Para que el deploy funcione hace falta configurar en **Settings → Secrets and variables → Actions** del repo:
+- `VERCEL_TOKEN`
+
+Y en el dashboard de **Vercel** (Project Settings → Environment Variables), las credenciales reales:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
 
 ## 👥 Equipo
 
 - **Alumno 1** — Layout y diseño de interfaz
 - **Alumno 2** — CRUD y conexión con base de datos
+

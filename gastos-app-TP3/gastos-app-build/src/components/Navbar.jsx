@@ -7,7 +7,7 @@ export default function Navbar({ perfil }) {
 
   const handleLogout = async () => {
     setLoggingOut(true)
-    try { await signOut() } catch (e) { setLoggingOut(false) }
+    try { await signOut() } catch (_e) { setLoggingOut(false) }
   }
 
   const nombre = perfil?.nombre || user?.email?.split('@')[0] || 'Usuario'

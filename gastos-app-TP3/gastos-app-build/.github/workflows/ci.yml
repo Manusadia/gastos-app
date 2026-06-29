@@ -1,0 +1,120 @@
+name: CI/CD
+
+# Se dispara en cada push y en cada Pull Request dirigidos a main, tal como
+# pide la consigna. El job de deploy más abajo además exige `github.event_name
+# == 'push'`, para no desplegar a producción desde un PR todavía sin mergear.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Variables "dummy" usadas SOLO para que el bundle de Vite pueda construirse
+# y para que la app no rompa al inicializar el cliente de Supabase durante
+# el build de CI y los tests E2E. No son credenciales reales: el deploy real
+# a Vercel usa las variables de entorno configuradas en el dashboard de
+# Vercel (ver README.md, sección "Variables de entorno"). Mantenerlas como
+# valores fijos acá evita depender de secrets para que el pipeline de
+# Calidad corra de entrada, sin configuración extra.
+env:
+  VITE_SUPABASE_URL: https://ci-test.supabase.co
+  VITE_SUPABASE_ANON_KEY: test-anon-key-ci
+
+jobs:
+  quality:
+    name: Lint, tests y build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      # 1) LINT: si el código no respeta las reglas básicas (hooks de React,
+      # variables sin usar, etc.) frenamos acá, antes de gastar tiempo
+      # corriendo tests sobre código que ya sabemos que tiene problemas.
+      - name: Lint
+        run: npm run lint
+
+      # 2) TESTS UNITARIOS Y DE COMPONENTES (Vitest): validan la lógica de
+      # negocio (src/lib/gastosUtils.js) y el comportamiento de los
+      # componentes clave (GastoModal, StatsCards).
+      - name: Tests unitarios y de componentes (Vitest)
+        run: npm run test
+
+      - name: Cobertura de tests (Vitest)
+        run: npm run test:coverage
+
+      - name: Subir reporte de cobertura como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+
+      # 3) TEST E2E (Playwright): cubre el flujo principal de la app
+      # (redirección sin sesión + login y visualización de gastos).
+      # Playwright necesita sus propios navegadores instalados en el runner.
+      - name: Instalar navegadores de Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests E2E (Playwright)
+        run: npm run test:e2e
+
+      - name: Subir reporte de Playwright como artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+      # 4) BUILD: confirmamos que el bundle de producción se genera sin
+      # errores. Esto es una verificación de humo (smoke check) en CI; el
+      # build "real" que termina publicado lo genera Vercel en el job de
+      # abajo, usando sus propias variables de entorno (las reales).
+      - name: Build de producción (smoke check)
+        run: npm run build
+
+  deploy:
+    name: Deploy a Vercel
+    needs: quality # No corre si "quality" (lint + tests + build) falló.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.deployment-url }}
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar Vercel CLI
+        run: npm install --global vercel@latest
+
+      # `vercel pull` descarga la configuración del proyecto y sus
+      # variables de entorno reales (configuradas en el dashboard de
+      # Vercel), para que el build de producción use las credenciales
+      # verdaderas de Supabase y no las dummy de CI.
+      - name: Descargar configuración del proyecto de Vercel
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build de producción (Vercel)
+        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy a producción
+        id: deploy
+        run: |
+          url=$(vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }})
+          echo "deployment-url=$url" >> "$GITHUB_OUTPUT"

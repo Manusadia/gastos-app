@@ -79,6 +79,7 @@ export default function AuthPage() {
                 onChange={handle}
                 placeholder="juan@email.com"
                 required
+                data-testid="input-email"
                 style={styles.input}
               />
             </div>
@@ -92,15 +93,16 @@ export default function AuthPage() {
                 placeholder="••••••••"
                 required
                 minLength={6}
+                data-testid="input-password"
                 style={styles.input}
               />
             </div>
 
             {error && (
-              <div style={styles.error}>{error}</div>
+              <div style={styles.error} data-testid="auth-error">{error}</div>
             )}
 
-            <button type="submit" disabled={loading} style={styles.btn}>
+            <button type="submit" disabled={loading} data-testid="btn-submit-auth" style={styles.btn}>
               {loading ? 'Cargando...' : mode === 'login' ? 'Entrar' : 'Crear cuenta'}
             </button>
           </form>
