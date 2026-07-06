@@ -23,7 +23,7 @@ export function calcularTotal(gastos) {
  */
 export function calcularTotalDelMes(gastos, referencia = new Date()) {
   const delMes = gastos.filter((g) => {
-    const d = new Date(g.fecha)
+    const d = new Date(g.fecha + 'T12:00:00')
     return (
       d.getMonth() === referencia.getMonth() &&
       d.getFullYear() === referencia.getFullYear()
